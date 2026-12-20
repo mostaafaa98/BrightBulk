@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bright Bulk</string>
+    <string name="accessibility_label">مساعد Bright Bulk</string>
+    <string name="accessibility_description">مساعد تنقل اختياري في Bright Bulk. لا يقرأ محتوى الشاشة ولا يضغط أزرار إرسال ولا يؤتمت تطبيقات المراسلة.</string>
+</resources>
