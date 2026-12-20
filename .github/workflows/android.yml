@@ -3,7 +3,7 @@ name: Build Bright Bulk APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, professional-rebuild ]
+    branches: [ main ]
   pull_request:
 
 jobs:

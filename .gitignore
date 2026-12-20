@@ -23,6 +23,8 @@ Thumbs.db
 
 # Secrets / local config
 *.keystore
+# the debug signing key is committed so every build installs over the last one
+!app/debug.keystore
 *.jks
 keystore.properties
 .env

@@ -1,102 +1,82 @@
 # Bright Bulk — مدير حملات برايت
 
-تطبيق أندرويد لإدارة حملات مراسلة عملاء **برايت للخيوط**: استيراد العملاء،
-إعداد الحملة، والإرسال عبر **APIs رسمية فقط** مع تتبع حالة كل عميل.
+تطبيق أندرويد لحملات مراسلة عملاء **برايت للخيوط**: استيراد العملاء، كتابة الرسالة
+مرة واحدة، وفتح محادثة واتساب لكل عميل بالرسالة جاهزة — وأنت اللي بتدوس إرسال.
 
-An Android campaign manager for **Bright Threads**: import contacts, prepare
-a campaign, and send through **official APIs only**, with per-contact status
-tracking.
+An Android campaign runner for **Bright Threads**: import customers, write the
+message once, and open each customer's WhatsApp chat with the message ready.
+You tap send; the app keeps track of who already got it.
 
-## القنوات | Channels
+## الوضع الأساسي: واتساب يدوي | The main flow: manual WhatsApp
 
-| القناة | الطريقة |
-|---|---|
-| Telegram | Bot API الرسمي — البوت يراسل فقط من بدأ محادثة معه أو مجموعات هو عضو فيها |
-| WhatsApp | WhatsApp Business Platform / Cloud API الرسمي من Meta — قوالب معتمدة لأول تواصل، ونص حر داخل نافذة 24 ساعة |
-| WhatsApp يدوي | يفتح المحادثة (wa.me) وأنت ترسل وتؤكد بنفسك لكل عميل |
+1. تستورد ملف CSV أو تلصق أرقام أو تجيب من جهات اتصال الهاتف.
+2. تسجّل الموافقة (opt-in) لكل عميل — من غير موافقة مفيش رسالة.
+3. تكتب الرسالة مرة واحدة، و`{{name}}` بيتحوّل لاسم العميل.
+4. تبدأ الحملة، والتطبيق بيعرض العميل الجاي والرسالة كاملة قبل ما تفتحها.
+5. تدوس **افتح واتساب** → المحادثة بتفتح والرسالة مكتوبة → تدوس إرسال → ترجع للتطبيق.
+6. تدوس **تم الإرسال — التالي**. العدد بيزيد، والعميل بيتسجّل إنه اتبعتله، ومش هيتكرر.
+7. لو قفلت التطبيق في النص، بيكمّل من نفس العميل لما تفتحه تاني.
 
-لا توجد أي أتمتة داخل تطبيقات المراسلة، ولا ضغط تلقائي على زر إرسال،
-ولا تجاوز لحدود المنصات. خدمة إمكانية الوصول اختيارية وللتنقل فقط.
+كل حاجة على الموبايل بس: مفيش سيرفر، مفيش حساب، مفيش مفاتيح API، ومفيش أي خدمة مدفوعة.
 
-No in-app automation, no auto-clicking send buttons, no platform-limit
-bypassing. The accessibility service is optional and navigation-only.
+## تيليجرام (اختياري) | Telegram (optional)
 
-## قواعد الإرسال | Sending rules
+مسار Telegram Bot API موجود للموافقين اللي **بدأوا محادثة مع البوت** — دي قاعدة تيليجرام
+نفسها، ومش ممكن تراسل حد ما كلّمش البوت. تحط التوكن من الإعدادات (بيتحفظ مشفّر
+بمفتاح Android Keystore)، وتحتاج `telegram_chat_id` لكل عميل.
 
-- **موافقة العميل (opt-in) شرط أساسي**: من لا توجد له موافقة مسجلة لا يتم
-  مراسلته أبدًا، ويظهر في التقرير كـ "تم تخطيه".
-- تأخير قابل للضبط بين الرسائل (rate limiting) وإعادة محاولة بتراجع تدريجي
-  للأخطاء المؤقتة وHTTP 429 مع احترام `Retry-After`.
-- حالة كل عميل (تم/فشل/تخطي + السبب + عدد المحاولات) محفوظة وقابلة
-  للتصدير CSV.
-- إيقاف مؤقت/استئناف/إيقاف نهائي أثناء الحملة.
-- التوكنات تُحفظ مشفرة (AES-256-GCM بمفتاح Android Keystore) ولا تُرفع
-  لأي مكان ولا تُسجل في الـ logs.
+## الاستيراد | Import
 
-- **Recorded opt-in is mandatory**; contacts without consent are skipped.
-- Configurable send delay, exponential-backoff retries for transient errors
-  and HTTP 429 (honoring `Retry-After`), pause/resume/stop.
-- Per-contact results are stored and exportable as CSV.
-- Tokens are encrypted at rest (AES-256-GCM, Android Keystore key).
-
-## استيراد العملاء | Importing contacts
-
-CSV/TSV/TXT أو لصق قائمة أو جهات اتصال الهاتف. الأعمدة المعروفة
-(عربي/إنجليزي): `name`, `phone`, `telegram_chat_id`, `opt_in`, `tags`.
-انظر `samples/contacts-sample.csv`.
+CSV/TSV/TXT أو لصق قائمة أو جهات اتصال الهاتف. الأعمدة المتعارف عليها (عربي/إنجليزي):
+`name`, `phone`, `telegram_chat_id`, `opt_in`, `tags`.
 
 ```csv
-name,phone,telegram_chat_id,opt_in,tags
-أحمد محمد,01012345678,123456789,yes,wholesale
-Mona Ali,+201155555555,,no,retail
+name,phone,opt_in,tags
+أحمد محمد,01012345678,yes,جملة
+Mona Ali,+201155555555,yes,قطاعي
+عميل بدون موافقة,01222222222,no,قطاعي
 ```
 
-الأرقام المصرية المحلية (01xxxxxxxxx) تُحوّل تلقائيًا لصيغة دولية،
-والمكرر وغير الصالح يُحسب ويُعرض في تقرير الاستيراد.
+- الأرقام المصرية المحلية (01xxxxxxxxx) بتتحوّل تلقائيًا للصيغة الدولية.
+- المكرر وغير الصالح بيتحسبوا ويتعرضوا بعد الاستيراد.
+- لو الملف مفيهوش عمود موافقة، التطبيق بيسألك مرة واحدة قبل ما يستورد.
+- تقدر تفتح/تقفل موافقة أي عميل من القائمة في أي وقت.
 
-## الإعداد | Setup
+## التقرير | Report
 
-### Telegram
-1. أنشئ بوتًا من [@BotFather](https://t.me/BotFather) وخذ الـ Bot Token.
-2. في التطبيق: الإعدادات ← الصق التوكن ← حفظ ← اختبار الاتصال.
-3. كل عميل يحتاج `telegram_chat_id` (يحصل عليه عندما يبدأ محادثة مع البوت).
-
-### WhatsApp Business Cloud API
-1. من [Meta for Developers](https://developers.facebook.com) أنشئ تطبيقًا
-   وفعّل منتج WhatsApp واربط رقمًا.
-2. خذ **Phone Number ID** و**Access Token** (يفضل System User token دائم).
-3. أنشئ قالب رسالة تسويقي واعتمده من WhatsApp Manager لأول تواصل؛
-   النص الحر مسموح فقط داخل 24 ساعة من آخر رسالة من العميل.
-4. في التطبيق: الإعدادات ← أدخل البيانات ← اختبار الاتصال. اسم القالب
-   يُكتب في شاشة الحملة، و`{{1}}` في القالب يُستبدل باسم العميل.
+زر **تصدير التقرير** بيعمل CSV جاهز لإكسل (UTF-8 مع BOM، عناوين عربية):
+الاسم، الرقم، الحالة، الوقت، ملاحظات.
 
 ## البناء | Build
 
 يتطلب JDK 17 وAndroid SDK 35.
 
 ```bash
-./gradlew testDebugUnitTest   # unit tests
-./gradlew assembleDebug       # debug APK
+./gradlew testDebugUnitTest   # اختبارات الوحدة
+./gradlew assembleDebug       # APK للتجربة
 ```
 
-أو من الهاتف عبر GitHub Actions: تبويب **Actions** ←
-**Build Bright Bulk APK** ← **Run workflow** ← حمّل artifact
+أو من GitHub: تبويب **Actions** ← **Build Bright Bulk APK** ← حمّل
 `BrightBulk-debug-apk`.
 
-## هيكل المشروع | Project structure
+مفتاح التوقيع للتجربة محفوظ في `app/debug.keystore` عشان كل نسخة جديدة تتركّب فوق
+القديمة من غير ما تمسح التطبيق.
+
+## هيكل المشروع | Structure
 
 ```
 app/src/main/java/com/brightbulk/app/
-  domain/    Models, CsvParser, PhoneNormalizer, MessageTemplate,
-             CampaignPlanner (opt-in eligibility), RateLimiter
-  data/      SecureStore (Keystore encryption), repositories, ContactCodec
-  network/   TelegramApi, WhatsAppCloudApi, Http/Json helpers
-  campaign/  CampaignEngine (rate-limited, pausable, retrying sender)
-  ui/        MainActivity (dashboard / contacts / campaign / settings)
-app/src/test/  JVM unit tests for parsing, planning, templates, codec
+  domain/    Models, ManualQueue (حملة الواتساب اليدوية), CampaignPlanner,
+             CsvParser, PhoneNormalizer, MessageTemplate
+  data/      SecureStore (تشفير التوكن), ContactCodec, Repositories
+  network/   TelegramApi, Http/Json
+  campaign/  CampaignEngine (إرسال تيليجرام بفاصل وإعادة محاولة)
+  ui/        MainActivity (الرئيسية / العملاء / الحملة / الإعدادات)
+app/src/test/ اختبارات الوحدة للتحليل والترتيب والقالب والحفظ
 ```
 
 ## الخصوصية | Privacy
 
-كل البيانات على الهاتف فقط. لا خوادم وسيطة، لا تتبع، والاتصال الوحيد
-بالخارج هو APIs الرسمية لـ Telegram وMeta عند الإرسال أو اختبار الاتصال.
+كل البيانات على الهاتف فقط. لا خوادم وسيطة ولا تتبع. الاتصال الوحيد بالخارج هو
+Telegram API عند استخدام مسار تيليجرام أو اختبار الاتصال. فتح واتساب بيحصل من
+التطبيق نفسه عن طريق رابط `wa.me`، ومفيش أي أتمتة أو ضغط تلقائي على زر إرسال.

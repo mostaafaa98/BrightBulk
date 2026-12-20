@@ -1,28 +1,32 @@
 package com.brightbulk.app.domain
 
-/** Channels supported by Bright Bulk. All automated sending uses official APIs only. */
+/** Ways Bright Bulk can reach a customer. */
 enum class Channel(val labelAr: String) {
-    TELEGRAM("Telegram Bot API (رسمي)"),
-    WHATSAPP_CLOUD("WhatsApp Business Cloud API (رسمي)"),
-    WHATSAPP_MANUAL("WhatsApp يدوي — فتح المحادثة وتأكيد يدوي")
+    /** Opens the WhatsApp chat with the message ready; the user taps send. */
+    WHATSAPP_MANUAL("واتساب يدوي — المحادثة تُفتح والرسالة جاهزة"),
+    /** Telegram Bot API, only for people who messaged the bot first. */
+    TELEGRAM("Telegram Bot API — للموافقين اللي كلّموا البوت")
 }
 
 /**
- * A campaign contact. [optIn] must be true before the contact is eligible for
- * any campaign; contacts without recorded consent are never messaged.
+ * A campaign contact. [optIn] must be true before the contact can be messaged;
+ * contacts without recorded consent are never sent to.
  */
 data class Contact(
     val name: String,
-    /** Normalized international phone digits, e.g. 201012345678. May be blank for Telegram-only contacts. */
+    /** Normalized international phone digits, e.g. 201012345678. */
     val phone: String,
     val telegramChatId: String = "",
     val optIn: Boolean = false,
     val tags: String = "",
-    val source: String = ""
+    val source: String = "",
+    /** When a message was last confirmed sent to this contact, 0 if never. */
+    val lastSentAt: Long = 0L
 ) {
     /** Stable identity used for de-duplication and status tracking. */
     val id: String get() = phone.ifBlank { "tg:$telegramChatId" }
     val displayName: String get() = name.ifBlank { "عميل" }
+    val hasPhone: Boolean get() = PhoneNormalizer.isValid(phone)
 }
 
 enum class RecipientState { PENDING, SENDING, SENT, FAILED, SKIPPED }
@@ -38,12 +42,9 @@ data class RecipientResult(
 data class CampaignConfig(
     val channel: Channel,
     val messageTemplate: String,
-    /** Minimum pause between two sends (rate limiting). */
+    /** Minimum pause between two automated sends. */
     val delayMs: Long = 5_000,
-    val maxRetries: Int = 2,
-    /** WhatsApp template name; required for first contact outside the 24h window. */
-    val whatsAppTemplateName: String = "",
-    val whatsAppTemplateLanguage: String = "ar"
+    val maxRetries: Int = 2
 )
 
 data class ImportReport(

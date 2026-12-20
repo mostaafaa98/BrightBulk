@@ -3,17 +3,18 @@ package com.brightbulk.app.data
 import android.content.Context
 import com.brightbulk.app.domain.Channel
 import com.brightbulk.app.domain.Contact
+import com.brightbulk.app.domain.ManualQueue
 import com.brightbulk.app.domain.RecipientResult
 
-/** Persists the contact list and the most recent campaign report. */
+/** Persists the contact list and the last automated (Telegram) report. */
 class ContactRepository(context: Context) {
     private val prefs = context.getSharedPreferences("bright_bulk", Context.MODE_PRIVATE)
 
     fun loadContacts(): List<Contact> {
-        val encoded = prefs.getString(KEY_CONTACTS_V2, null)
+        val encoded = prefs.getString(KEY_CONTACTS, null)
         if (encoded != null) return ContactCodec.decodeContacts(encoded)
         // Migrate the legacy "name|phone" format from v1. Legacy contacts had
-        // no recorded consent, so they migrate as optIn=false.
+        // no recorded consent, so they migrate as optIn = false.
         val legacy = prefs.getString("customers", "") ?: ""
         if (legacy.isBlank()) return emptyList()
         val migrated = legacy.lines().mapNotNull { line ->
@@ -28,7 +29,7 @@ class ContactRepository(context: Context) {
     }
 
     fun saveContacts(contacts: List<Contact>) {
-        prefs.edit().putString(KEY_CONTACTS_V2, ContactCodec.encodeContacts(contacts)).apply()
+        prefs.edit().putString(KEY_CONTACTS, ContactCodec.encodeContacts(contacts)).apply()
     }
 
     fun saveResults(results: List<RecipientResult>) {
@@ -39,14 +40,33 @@ class ContactRepository(context: Context) {
         ContactCodec.decodeResults(prefs.getString(KEY_RESULTS, "") ?: "")
 
     private companion object {
-        const val KEY_CONTACTS_V2 = "contacts_v2"
+        const val KEY_CONTACTS = "contacts_v2"
         const val KEY_RESULTS = "last_campaign_results"
     }
 }
 
+/** The running manual campaign, saved after every step so it survives a restart. */
+class QueueRepository(context: Context) {
+    private val prefs = context.getSharedPreferences("bright_bulk", Context.MODE_PRIVATE)
+
+    fun load(): ManualQueue? = ContactCodec.decodeQueue(prefs.getString(KEY_QUEUE, "") ?: "")
+
+    fun save(queue: ManualQueue) {
+        prefs.edit().putString(KEY_QUEUE, ContactCodec.encodeQueue(queue)).apply()
+    }
+
+    fun clear() {
+        prefs.edit().remove(KEY_QUEUE).apply()
+    }
+
+    private companion object {
+        const val KEY_QUEUE = "manual_queue"
+    }
+}
+
 /**
- * Non-secret settings in plain preferences; API tokens go through
- * [SecureStore]. Any plaintext token left by v1 is migrated and deleted.
+ * Non-secret settings in plain preferences; the Telegram token goes through
+ * [SecureStore]. Any plaintext token left by older versions is migrated.
  */
 class SettingsRepository(context: Context) {
     private val prefs = context.getSharedPreferences("bright_bulk", Context.MODE_PRIVATE)
@@ -54,7 +74,13 @@ class SettingsRepository(context: Context) {
 
     init {
         migratePlaintextSecret("telegram_bot_token", SecureStore.KEY_TELEGRAM_TOKEN)
-        migratePlaintextSecret("wa_token", SecureStore.KEY_WHATSAPP_TOKEN)
+        // The WhatsApp Cloud API path was removed; drop anything it left behind.
+        prefs.edit()
+            .remove("wa_token")
+            .remove("wa_phone_id")
+            .remove("wa_template_name")
+            .remove("wa_template_lang")
+            .apply()
     }
 
     private fun migratePlaintextSecret(legacyKey: String, secureKey: String) {
@@ -66,24 +92,8 @@ class SettingsRepository(context: Context) {
     var telegramToken: String
         get() = secure.get(SecureStore.KEY_TELEGRAM_TOKEN)
         set(value) = secure.put(SecureStore.KEY_TELEGRAM_TOKEN, value)
+
     val hasTelegramToken: Boolean get() = secure.has(SecureStore.KEY_TELEGRAM_TOKEN)
-
-    var whatsAppToken: String
-        get() = secure.get(SecureStore.KEY_WHATSAPP_TOKEN)
-        set(value) = secure.put(SecureStore.KEY_WHATSAPP_TOKEN, value)
-    val hasWhatsAppToken: Boolean get() = secure.has(SecureStore.KEY_WHATSAPP_TOKEN)
-
-    var whatsAppPhoneNumberId: String
-        get() = prefs.getString("wa_phone_id", "") ?: ""
-        set(value) = prefs.edit().putString("wa_phone_id", value.trim()).apply()
-
-    var whatsAppTemplateName: String
-        get() = prefs.getString("wa_template_name", "") ?: ""
-        set(value) = prefs.edit().putString("wa_template_name", value.trim()).apply()
-
-    var whatsAppTemplateLanguage: String
-        get() = prefs.getString("wa_template_lang", "ar") ?: "ar"
-        set(value) = prefs.edit().putString("wa_template_lang", value.trim().ifBlank { "ar" }).apply()
 
     var draftMessage: String
         get() = prefs.getString("draft_message", "") ?: ""
@@ -91,11 +101,11 @@ class SettingsRepository(context: Context) {
 
     var delaySeconds: Int
         get() = prefs.getInt("delay_seconds", 5)
-        set(value) = prefs.edit().putInt("delay_seconds", value).apply()
+        set(value) = prefs.edit().putInt("delay_seconds", value.coerceIn(1, 120)).apply()
 
     var channel: Channel
         get() = runCatching {
-            Channel.valueOf(prefs.getString("channel_v2", Channel.TELEGRAM.name) ?: Channel.TELEGRAM.name)
-        }.getOrDefault(Channel.TELEGRAM)
+            Channel.valueOf(prefs.getString("channel_v2", Channel.WHATSAPP_MANUAL.name)!!)
+        }.getOrDefault(Channel.WHATSAPP_MANUAL)
         set(value) = prefs.edit().putString("channel_v2", value.name).apply()
 }

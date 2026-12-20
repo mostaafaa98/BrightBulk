@@ -1,4 +1,5 @@
-name,phone,telegram_chat_id,opt_in,tags
-أحمد محمد,01012345678,123456789,yes,wholesale
-Mona Ali,+201155555555,,yes,retail
-عميل بدون موافقة,01222222222,,no,retail
+name,phone,opt_in,tags
+أحمد محمد,01012345678,yes,جملة
+Mona Ali,+201155555555,yes,قطاعي
+سيد إبراهيم,01122223333,no,قطاعي
+عميل بدون رقم,,
