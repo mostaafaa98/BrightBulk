@@ -1,7 +1,28 @@
+# Gradle / Android build outputs — never commit APKs or build dirs
 .gradle/
 build/
-**/build/
+app/build/
+out/
+*.apk
+*.aab
+*.ap_
+*.dex
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
 .idea/
 *.iml
-local.properties
+.vscode/
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Secrets / local config
+*.keystore
+*.jks
+keystore.properties
+.env
