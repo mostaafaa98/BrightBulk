@@ -1214,7 +1214,7 @@ class MainActivity : ComponentActivity() {
         add(tv("البيانات", 17f, bold = true), 20)
         add(btn("مسح الحملة الحالية").apply {
             setOnClickListener {
-                AlertDialog.Builder(this)
+                AlertDialog.Builder(this@MainActivity)
                     .setTitle("مسح الحملة")
                     .setMessage("هيتشال سجل الحملة الحالية. العملاء هيفضلوا زي ما هُم.")
                     .setNegativeButton("إلغاء", null)
